@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Londen 4–6 december</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800;900&family=Overpass+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&display=swap">
+<style>
+/* Layout idea: a departure board up top, each day drawn as its own coloured line with stops, like a metro line diagram. */
+:root {
+  --paper: #eceff3;
+  --surface: #ffffff;
+  --ink: #12141b;
+  --muted: #586070;
+  --rule: #d3d8e0;
+  --board: #0b0b0c;
+  --amber: #ffb21a;
+  --vr: #0019a8;
+  --za: #dc241f;
+  --zo: #6950a1;
+  --rain: #0a6fa8;
+  --rain-bg: #e4f1fa;
+  --good: #1f7a3d;
+  --display: "Overpass", "Segoe UI", system-ui, sans-serif;
+  --body: "Overpass", "Segoe UI", system-ui, sans-serif;
+  --mono: "Overpass Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --dots: "VT323", "Overpass Mono", ui-monospace, monospace;
+  --line: var(--vr);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0e1014; --surface: #171a21; --ink: #e9ebf0; --muted: #9ba2b1; --rule: #2b303b;
+    --vr: #5a73ff; --za: #ff5b52; --zo: #a98ff0; --rain: #6cc0f0; --rain-bg: #13293a; --good: #5cc97f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0e1014; --surface: #171a21; --ink: #e9ebf0; --muted: #9ba2b1; --rule: #2b303b;
+  --vr: #5a73ff; --za: #ff5b52; --zo: #a98ff0; --rain: #6cc0f0; --rain-bg: #13293a; --good: #5cc97f;
+  color-scheme: dark;
+}
+body[data-day="vrijdag"] { --line: var(--vr); }
+body[data-day="zaterdag"] { --line: var(--za); }
+body[data-day="zondag"] { --line: var(--zo); }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.5; }
+a { color: inherit; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--line); outline-offset: 2px; border-radius: 4px; }
+.wrap { max-width: 860px; margin: 0 auto; padding: 24px 20px 64px; display: grid; gap: 22px; }
+
+/* Header */
+.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
+h1 { font-family: var(--display); font-weight: 900; font-size: clamp(2rem, 6vw, 3.2rem); line-height: 1; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+.sub { color: var(--muted); margin: 6px 0 0; }
+.lines-key { display: flex; gap: 6px; }
+.lines-key span { width: 34px; height: 8px; border-radius: 4px; }
+
+/* Departure board */
+.board { background: var(--board); border-radius: 14px; padding: 18px 20px; display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; box-shadow: inset 0 0 0 1px #222; color: var(--amber); font-family: var(--dots); text-transform: uppercase; }
+.board .row { font-size: clamp(1.35rem, 4.2vw, 2rem); line-height: 1.1; letter-spacing: 0.06em; text-shadow: 0 0 8px rgba(255, 178, 26, .35); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.board .row.dim { opacity: .75; }
+.board .clock { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-size: clamp(1.6rem, 5vw, 2.4rem); text-shadow: 0 0 8px rgba(255, 178, 26, .35); font-variant-numeric: tabular-nums; }
+.board .meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #3a3020; font-family: var(--body); text-transform: none; color: #c9a45a; font-size: .85rem; }
+.sim { display: inline-flex; border: 1px solid #4a3c1e; border-radius: 999px; overflow: hidden; }
+.sim button { background: transparent; border: 0; padding: 4px 12px; color: #c9a45a; cursor: pointer; }
+.sim button[aria-pressed="true"] { background: var(--amber); color: #111; font-weight: 600; }
+
+/* Tabs */
+nav.tabs { display: flex; gap: 8px; flex-wrap: wrap; position: sticky; top: 0; z-index: 5; padding: 10px 0; background: var(--paper); }
+.tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; border: 1.5px solid var(--rule); background: var(--surface); text-decoration: none; font-weight: 600; cursor: pointer; }
+.tab .dot { width: 12px; height: 12px; border-radius: 50%; border: 3px solid currentColor; }
+.tab[data-day="vrijdag"] .dot { color: var(--vr); }
+.tab[data-day="zaterdag"] .dot { color: var(--za); }
+.tab[data-day="zondag"] .dot { color: var(--zo); }
+.tab[aria-current="page"] { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.tab[aria-current="page"] .dot { background: var(--paper); }
+.tab.plain .dot { display: none; }
+
+/* Toolbar */
+.toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; user-select: none; }
+.switch input { appearance: none; width: 44px; height: 24px; border-radius: 999px; background: var(--rule); position: relative; cursor: pointer; transition: background .2s; margin: 0; }
+.switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); transition: transform .2s; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.switch input:checked { background: var(--rain); }
+.switch input:checked::after { transform: translateX(20px); }
+.hint { color: var(--muted); font-size: .9rem; }
+
+/* Day header */
+.dayhead { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; border-bottom: 6px solid var(--line); padding-bottom: 10px; }
+.dayhead h2 { font-family: var(--display); font-weight: 900; font-size: clamp(1.6rem, 4.5vw, 2.3rem); margin: 0; line-height: 1.05; letter-spacing: -0.01em; }
+.dayhead p { margin: 0; color: var(--muted); }
+
+/* Line diagram */
+.route { list-style: none; margin: 0; padding: 0; position: relative; }
+.route::before { content: ""; position: absolute; left: 25px; top: 18px; bottom: 18px; width: 10px; background: var(--line); border-radius: 5px; }
+.stop { position: relative; padding-left: 64px; }
+.stop + .stop { margin-top: 6px; }
+.marker { position: absolute; left: 14px; top: 14px; width: 32px; height: 32px; border-radius: 50%; background: var(--surface); border: 6px solid var(--ink); }
+.stop.travel .marker { left: 34px; top: 22px; width: 16px; height: 8px; border: 0; border-radius: 0 3px 3px 0; background: var(--line); }
+.stop.key .marker { background: var(--line); border-color: var(--ink); box-shadow: 0 0 0 4px var(--surface); }
+.stop.now .marker { box-shadow: 0 0 0 5px var(--surface), 0 0 0 9px var(--amber); }
+@media (prefers-reduced-motion: no-preference) { .stop.now .marker { animation: pulse 1.6s ease-in-out infinite; } }
+@keyframes pulse { 50% { box-shadow: 0 0 0 5px var(--surface), 0 0 0 13px rgba(255,178,26,.25); } }
+.stop.travel.now .marker { left: 18px; top: 16px; width: 24px; height: 24px; border-radius: 50%; background: var(--amber); }
+.stop.past:not(.now) .card, .stop.done .card { opacity: .55; }
+.stop.done .marker { background: var(--rule); }
+
+details.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; }
+.stop.travel details.card { background: transparent; border-color: transparent; }
+.stop.key details.card { border: 2px solid var(--line); }
+summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 68px 1fr auto; gap: 4px 12px; align-items: baseline; padding: 14px 16px; }
+summary::-webkit-details-marker { display: none; }
+.time { font-family: var(--mono); font-weight: 700; font-variant-numeric: tabular-nums; font-size: .95rem; color: var(--muted); }
+.stop.key .time { color: var(--ink); }
+.title { font-weight: 800; font-size: 1.08rem; line-height: 1.25; }
+.stop.travel .title { font-weight: 600; font-size: .98rem; color: var(--muted); }
+.short { grid-column: 2; color: var(--muted); font-size: .92rem; line-height: 1.4; }
+.badges { grid-column: 3; grid-row: 1; display: flex; gap: 6px; flex-wrap: wrap; justify-content: end; }
+.pill { font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.pill.now { background: var(--amber); color: #111; }
+.pill.book { border: 1.5px solid var(--za); color: var(--za); }
+.pill.rain { background: var(--rain); color: #fff; }
+.chev { grid-column: 3; grid-row: 2; justify-self: end; color: var(--muted); font-size: .8rem; transition: transform .2s; }
+details[open] .chev { transform: rotate(180deg); }
+.body { padding: 0 16px 16px 96px; display: grid; gap: 12px; }
+.stop.travel .body { padding-left: 96px; }
+.body p { margin: 0; max-width: 62ch; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { font-size: .78rem; font-weight: 800; padding: 3px 10px; border-radius: 4px; color: #fff; }
+.chip.walk { background: transparent; color: var(--muted); border: 1.5px dashed var(--muted); }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; border: 1.5px solid var(--rule); background: transparent; text-decoration: none; font-weight: 600; font-size: .9rem; cursor: pointer; }
+.btn:hover { border-color: var(--ink); }
+.check { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: .9rem; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--good); }
+.rainbox { display: none; background: var(--rain-bg); border-left: 4px solid var(--rain); padding: 10px 12px; border-radius: 0 8px 8px 0; }
+.rainbox strong { color: var(--rain); }
+body.rain .rainbox { display: block; }
+.pill.rain { display: none; }
+body.rain .pill.rain { display: inline-block; }
+
+/* Generic panels */
+.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 14px; padding: 18px 20px; }
+.panel h3 { margin: 0 0 4px; font-family: var(--display); font-weight: 800; font-size: 1.2rem; }
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+h2.section { font-family: var(--display); font-weight: 900; font-size: clamp(1.6rem, 4.5vw, 2.3rem); margin: 0; line-height: 1.05; }
+
+/* Eten */
+.filters { display: flex; gap: 8px; flex-wrap: wrap; }
+.filter { padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--rule); background: var(--surface); cursor: pointer; font-weight: 600; font-size: .9rem; }
+.filter[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.food { display: grid; gap: 6px; align-content: start; position: relative; }
+.food .when { font-family: var(--mono); font-size: .8rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.food .kind { color: var(--muted); font-size: .9rem; }
+.food p { margin: 0; font-size: .95rem; }
+.food.pick { border: 2px solid var(--good); }
+.food.pick .flag { position: absolute; top: -11px; right: 14px; background: var(--good); color: #fff; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; padding: 2px 8px; border-radius: 999px; }
+
+/* Checklist */
+.progress { height: 10px; border-radius: 5px; background: var(--rule); overflow: hidden; }
+.progress span { display: block; height: 100%; background: var(--good); width: 0; transition: width .3s; }
+.todo { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; }
+.todo label { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; padding: 8px 6px; border-radius: 8px; cursor: pointer; }
+.todo label:hover { background: var(--paper); }
+.todo input { width: 18px; height: 18px; margin-top: 3px; accent-color: var(--good); }
+.todo input:checked + span { text-decoration: line-through; color: var(--muted); }
+.todo small { display: block; color: var(--muted); }
+
+/* Praktisch */
+dl.facts { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 10px 18px; }
+dl.facts dt { font-weight: 800; }
+dl.facts dd { margin: 0; color: var(--ink); }
+.sources { margin: 0; padding-left: 18px; color: var(--muted); font-size: .92rem; }
+.foot { color: var(--muted); font-size: .85rem; }
+
+@media (max-width: 560px) {
+  summary { grid-template-columns: 56px 1fr; }
+  .badges { grid-column: 2; grid-row: auto; justify-content: start; }
+  .chev { display: none; }
+  .body, .stop.travel .body { padding-left: 16px; }
+  .stop { padding-left: 56px; }
+  .route::before { left: 21px; }
+  .marker { left: 10px; }
+  .stop.travel .marker { left: 30px; }
+  .board { grid-template-columns: 1fr; }
+  .board .clock { grid-row: auto; grid-column: 1; font-size: 1.4rem; }
+  dl.facts { grid-template-columns: 1fr; gap: 2px 0; }
+  dl.facts dd { margin-bottom: 10px; }
+}
+[hidden] { display: none !important; }
+</style>
+</head>
+<body data-day="vrijdag">
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Londen, 4–6 december</h1>
+      <p class="sub">Drie dagen kerst-Londen vanuit een eigen huis in Stepney, Oost-Londen. Alle tijden zijn Londense tijd (1 uur vroeger dan in Nederland).</p>
+    </div>
+    <div class="lines-key" aria-hidden="true"><span style="background:var(--vr)"></span><span style="background:var(--za)"></span><span style="background:var(--zo)"></span></div>
+  </header>
+
+  <section class="board" aria-live="polite" aria-label="Vertrekbord">
+    <div class="row" id="board1">Londen 4-6 dec</div>
+    <div class="row dim" id="board2">&nbsp;</div>
+    <div class="clock" id="clock">--:--</div>
+    <div class="meta">
+      <span id="boardNote">Londense tijd</span>
+      <span class="sim" role="group" aria-label="Bekijk het bord">
+        <button type="button" id="simNow" aria-pressed="true">Nu</button>
+        <button type="button" id="simTrip" aria-pressed="false">Voorbeeld: za 18:40</button>
+      </span>
+    </div>
+  </section>
+
+  <nav class="tabs" aria-label="Onderdelen">
+    <a class="tab" data-view="vrijdag" data-day="vrijdag" href="#vrijdag"><span class="dot"></span>Vrijdag</a>
+    <a class="tab" data-view="zaterdag" data-day="zaterdag" href="#zaterdag"><span class="dot"></span>Zaterdag</a>
+    <a class="tab" data-view="zondag" data-day="zondag" href="#zondag"><span class="dot"></span>Zondag</a>
+    <a class="tab plain" data-view="eten" href="#eten"><span class="dot"></span>Eten</a>
+    <a class="tab plain" data-view="checklist" href="#checklist"><span class="dot"></span>Checklist</a>
+    <a class="tab plain" data-view="praktisch" href="#praktisch"><span class="dot"></span>Praktisch</a>
+  </nav>
+
+  <main id="view"></main>
+
+  <p class="foot">Afvinken en het regenplan worden alleen in deze browser onthouden. Tik op een stop voor details, vervoer en de kaart.</p>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- Data ---------- */
+  var LINES = {
+    "DLR": "#00A4A7", "Jubilee": "#7B868C", "Piccadilly": "#0019A8", "Bakerloo": "#B36305",
+    "Central": "#DC241F", "Elizabeth": "#6950A1", "District": "#007D32", "H&C": "#D799AF", "Lopen": null, "Vliegtuig": "#3a3f4b"
+  };
+  var maps = function (q) { return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q); };
+
+  var DAYS = {
+    vrijdag: {
+      date: 4, name: "Vrijdag 4 december", theme: "Aankomen, kerstverlichting en Winter Wonderland",
+      stops: [
+        { id: "vr1", t: "09:00", title: "Vlucht naar Londen", short: "Om 10:00 Nederlandse tijd, ongeveer 1 uur vliegen.", travel: true, lines: ["Vliegtuig"],
+          body: "Vertrek om 10:00 Nederlandse tijd, dat is 09:00 in Londen. Zet je klok een uur terug." },
+        { id: "vr2", t: "10:15", title: "Landen op London City Airport", short: "Klein vliegveld: meestal binnen 20 minuten buiten.",
+          body: "London City is compact. Meestal sta je binnen 20 minuten buiten.", map: "London City Airport" },
+        { id: "vr3", t: "10:40", title: "Naar de bagageopslag bij Whitechapel", short: "Taxi ca. 20 minuten, of DLR, Jubilee en District line.", travel: true, lines: ["DLR", "Jubilee", "District"],
+          body: "Neem een taxi naar Whitechapel Station (ca. 20 min). Dat is met z'n vijven en met bagage het makkelijkst. Met het openbaar vervoer kan ook: DLR naar Canning Town, Jubilee line naar West Ham en dan de District line naar Whitechapel (ca. 40 min)." },
+        { id: "vr4", t: "11:15", title: "Bagage afgeven bij Whitechapel", short: "Inchecken kan pas vanaf 15:00. De tassen blijven in de opslag.", book: true,
+          body: "De host kan niets regelen, dus de tassen gaan naar een bagageopslag bij Whitechapel Station. Boek vooraf online 5 tassen bij een punt dat 24 uur open is (bijvoorbeeld via Radical Storage), want jullie halen de tassen pas rond 20:30 op. Het adres krijg je na het boeken.", map: "Whitechapel Station, London" },
+        { id: "vr4b", t: "11:45", title: "Naar het West End", short: "Elizabeth line vanaf Whitechapel, ca. 10 minuten.", travel: true, lines: ["Elizabeth"],
+          body: "Loop vanaf de bagageopslag naar Whitechapel Station en neem de Elizabeth line naar Bond Street." },
+        { id: "vr5", t: "12:30", title: "Lunch in Kingly Court", short: "Drie verdiepingen met restaurants, 10 minuten van Bond Street.",
+          body: "Een overdekte binnenplaats met restaurants op drie verdiepingen. Iedereen vindt wel iets, en reserveren is niet nodig.", map: "Kingly Court, London" },
+        { id: "vr6", t: "13:30", title: "Carnaby Street, Regent Street en Liberty", short: "Onder de kerstversiering door.",
+          body: "Loop onder de kerstversiering door Carnaby Street, dan Regent Street en het Tudor-warenhuis Liberty.", map: "Liberty London" },
+        { id: "vr7", t: "14:45", title: "Green Park en Buckingham Palace", short: "Te voet langs Fortnum & Mason, ca. 20 minuten.",
+          body: "Loop over Piccadilly langs Fortnum & Mason en dan door Green Park naar Buckingham Palace.", map: "Buckingham Palace",
+          rain: "Fortnum & Mason en de overdekte Burlington Arcade aan Piccadilly: droog winkelen en kijken." },
+        { id: "vr8", t: "15:30", title: "Door naar Hyde Park", short: "10 minuten lopen via Wellington Arch.", travel: true, lines: ["Lopen"],
+          body: "Loop via Wellington Arch naar Hyde Park Corner." },
+        { id: "vr9", t: "15:45", tEnd: "19:30", title: "Hyde Park Winter Wonderland", short: "Kermis, kerstmarkt, ijsbaan en reuzenrad. Je eet tussen de kraampjes.", key: true, book: true,
+          body: "Je gaat naar binnen in de schemering, want de zon gaat rond 15:53 onder. Toegang met een tijdslot-ticket, dat je online koopt tot 23:59 de avond ervoor. Attracties betaal je los.", map: "Hyde Park Winter Wonderland",
+          links: [["Tickets en info", "https://hydeparkwinterwonderland.com/tickets-guide/"]] },
+        { id: "vr10", t: "19:45", title: "Terug naar Whitechapel", short: "Elizabeth line vanaf Bond Street, ca. 25 minuten.", travel: true, lines: ["Lopen", "Elizabeth"],
+          body: "Loop 15 minuten naar Bond Street en neem de Elizabeth line naar Whitechapel." },
+        { id: "vr11", t: "20:30", title: "Bagage ophalen en inchecken", short: "Taxi naar het huis, ca. 5 minuten.", map: "E1 4AR, London",
+          body: "Haal de tassen op bij de opslag en neem een taxi naar het huis (of 1 halte met de District line naar Stepney Green). Ga op tijd slapen, want zaterdag wordt een lange dag." }
+      ]
+    },
+    zaterdag: {
+      date: 5, name: "Zaterdag 5 december", theme: "Langs de Thames, daarna The Lion King",
+      stops: [
+        { id: "za1", t: "09:00", title: "Naar Borough Market", short: "District line naar Monument, dan over London Bridge.", travel: true, lines: ["District", "Lopen"],
+          body: "Neem de District line van Stepney Green naar Monument (ca. 15 min) en loop dan 10 minuten over London Bridge. Trek 's ochtends al iets aan waarin je ook naar het theater kunt: heen en terug naar het huis kost ruim een uur." },
+        { id: "za2", t: "09:30", title: "Borough Market", short: "Ontbijten aan de kraampjes. Na 11:00 wordt het erg druk.",
+          body: "Haal doughnuts bij Bread Ahead, een kaastosti bij Kappacasein en koffie bij Monmouth. Alles is lekker om te delen.", map: "Borough Market" },
+        { id: "za3", t: "11:00", title: "Wandeling langs de Thames", short: "Globe, Tate Modern en de Millennium Bridge.",
+          body: "Loop langs Southwark Cathedral, Shakespeare's Globe en Tate Modern. Op de Millennium Bridge heb je uitzicht op St Paul's.", map: "Millennium Bridge, London",
+          rain: "Ga Tate Modern binnen. De vaste collectie is gratis, en je wacht daar de bui af." },
+        { id: "za4", t: "12:30", title: "Southbank Winter Market", short: "Lunch en glühwein aan de rivier.",
+          body: "Kraampjes aan de rivier, vlak bij de London Eye.", map: "Southbank Centre Winter Market" },
+        { id: "za5", t: "14:00", title: "Westminster", short: "Big Ben, het parlement en Westminster Abbey.",
+          body: "Loop over Westminster Bridge langs Big Ben, het parlement en Westminster Abbey (van buiten), en dan via Whitehall en Horse Guards.", map: "Westminster Bridge",
+          rain: "Ga naar de National Gallery aan Trafalgar Square. Die is gratis en past in dezelfde route." },
+        { id: "za6", t: "15:15", title: "Trafalgar Square", short: "De grote Noorse kerstboom, die vanaf 3 december brandt.",
+          body: "Bekijk de kerstboom. De National Gallery staat aan hetzelfde plein.", map: "Trafalgar Square" },
+        { id: "za7", t: "15:30", title: "National Gallery", short: "Rustpauze: gratis, warm en met bankjes.",
+          body: "Hier warm je op en rust je even uit voor de avond. Kies samen een paar zalen.", map: "National Gallery London" },
+        { id: "za8", t: "17:00", title: "Leicester Square en Covent Garden", short: "Kerstmarkt en de verlichte markthallen.",
+          body: "Loop langs de kerstmarkt op Leicester Square naar de verlichte markthallen van Covent Garden.", map: "Covent Garden Market" },
+        { id: "za9", t: "17:30", title: "Pre-theatre diner", short: "Onze keuze: Hawksmoor Seven Dials. Reserveren!", book: true,
+          body: "Hawksmoor heeft op zaterdag tot 17:45 een set menu (£26 voor 2 gangen, £30 voor 3), dus 17:30 past precies. De andere opties staan onder Eten.", map: "Hawksmoor Seven Dials",
+          view: "eten" },
+        { id: "za10", t: "18:15", title: "Naar het Lyceum Theatre", short: "5 minuten lopen. Hoe laat je er moet zijn, hangt af van je rang.", travel: true, lines: ["Lopen"],
+          body: "Lyceum Theatre, 21 Wellington Street. Wees er op tijd, afhankelijk van je rang: Royal Circle 18:15, Stalls 18:30, Grand Circle 18:45. De deuren gaan om 18:00 open, er is een tassencontrole en het theater is cashless.", map: "Lyceum Theatre London" },
+        { id: "za11", t: "19:30", tEnd: "22:00", title: "The Lion King", short: "Ongeveer 2,5 uur inclusief pauze.", key: true,
+          body: "De voorstelling is rond 22:00 afgelopen. Foto's maken tijdens de show mag niet. Kinderen onder de 3 mogen niet naar binnen, en de show wordt aangeraden vanaf 6 jaar.", map: "Lyceum Theatre London",
+          links: [["Officiële site", "https://thelionking.co.uk/"]] },
+        { id: "za12", t: "22:00", title: "Terug naar het huis", short: "District line direct, thuis rond 22:45.", travel: true, lines: ["Lopen", "District"],
+          body: "Loop 10 minuten naar Temple of Embankment en neem de District line direct naar Stepney Green (ca. 25 min)." }
+      ]
+    },
+    zondag: {
+      date: 6, name: "Zondag 6 december", theme: "Markten in Oost-Londen, daarna naar huis",
+      stops: [
+        { id: "zo1", t: "08:15", title: "Uitchecken, bagage mee", short: "Uiterlijk om 11:00. Volg de sleutelinstructies van de host.",
+          body: "We nemen de bagage mee naar Liverpool Street, want daar vertrekt later de Elizabeth line naar Heathrow.", map: "E1 4AR, London" },
+        { id: "zo2", t: "08:30", title: "Naar Liverpool Street", short: "Hammersmith & City line direct, ca. 10 minuten.", travel: true, lines: ["H&C", "Lopen"], book: true,
+          body: "Zet de bagage in een vooraf geboekte opslag bij het station (bijvoorbeeld via Stasher of Bounce). Loop dan 20 minuten door Shoreditch naar Columbia Road." },
+        { id: "zo3", t: "09:15", title: "Columbia Road Flower Market", short: "Bloemen en kerstgroen. Alleen op zondagochtend.",
+          body: "Een straat vol bloemen en kerstgroen, met kleine winkeltjes en koffie.", map: "Columbia Road Flower Market" },
+        { id: "zo4", t: "10:45", title: "Brick Lane en Shoreditch", short: "Sunday Upmarket, street food, street art en brunch.",
+          body: "Kies voor de brunch tussen Dishoom Shoreditch (Bombay-ontbijt), Beigel Bake (salt beef bagel, snel en goedkoop) en HOKO (Hongkong-brunch).", map: "Brick Lane, London",
+          rain: "Ga naar Old Spitalfields Market. Die is overdekt en ligt om de hoek.", view: "eten" },
+        { id: "zo5", t: "12:30", title: "Naar het British Museum", short: "Central line naar Tottenham Court Road, ca. 10 minuten.", travel: true, lines: ["Central"],
+          body: "Neem de Central line van Liverpool Street naar Tottenham Court Road." },
+        { id: "zo6", t: "12:45", title: "British Museum", short: "Gratis. Kies samen 2 à 3 zalen.",
+          body: "Bijvoorbeeld Egypte, de Steen van Rosetta en het Parthenon.", map: "British Museum" },
+        { id: "zo7", t: "14:15", title: "Bagage ophalen bij Liverpool Street", short: "Central line terug, ca. 10 minuten.", travel: true, lines: ["Central"],
+          body: "Neem de Central line terug naar Liverpool Street en haal de tassen op." },
+        { id: "zo8", t: "14:45", title: "Naar Heathrow", short: "Elizabeth line direct, ca. 45 minuten.", travel: true, lines: ["Elizabeth"],
+          body: "Neem de Elizabeth line direct vanaf Liverpool Street naar Heathrow. Check vooraf je terminal: niet elke trein stopt bij elke terminal." },
+        { id: "zo9", t: "15:30", title: "Op Heathrow", short: "Ruim 2 uur voor vertrek.",
+          body: "Genoeg tijd voor bagage en security.", map: "Heathrow Airport" },
+        { id: "zo10", t: "18:00", title: "Vlucht naar huis", short: "Tot de volgende keer, Londen.", key: true, travel: false,
+          body: "Vertrek om 18:00 Londense tijd, dat is 19:00 in Nederland." }
+      ]
+    }
+  };
+  var ORDER = ["vrijdag", "zaterdag", "zondag"];
+
+  var FOOD = [
+    { day: "zaterdag", when: "Za 17:30 · pre-theatre", name: "Hawksmoor Seven Dials", kind: "Britse steakhouse", pick: true,
+      text: "Set menu van £26 (2 gangen) of £30 (3 gangen). Op zaterdag geldt het van 15:15 tot 17:45, dus 17:30 past precies.", map: "Hawksmoor Seven Dials" },
+    { day: "zaterdag", when: "Za 17:30 · pre-theatre", name: "Frenchie", kind: "Moderne Franse bistro",
+      text: "Pre-theatre £28 of £33, te reserveren tussen 17:30 en 18:00. Het dichtst bij het Lyceum.", map: "Frenchie Covent Garden" },
+    { day: "zaterdag", when: "Za 17:30 · pre-theatre", name: "Dishoom Covent Garden", kind: "Bombay-café",
+      text: "Pre-theatre menu onder de £25, informeel en geliefd bij iedereen. Wel druk, dus op tijd zijn.", map: "Dishoom Covent Garden" },
+    { day: "zaterdag", when: "Za 17:30 · pre-theatre", name: "Balthazar", kind: "Grote Parijse brasserie",
+      text: "Het feestelijkste en duurste van de vier, voor als het een echt uitje moet zijn.", map: "Balthazar London" },
+    { day: "vrijdag", when: "Vr lunch", name: "Kingly Court", kind: "Binnenplaats met restaurants",
+      text: "Drie verdiepingen met restaurants, 10 minuten van Bond Street. Iedereen vindt wel iets, en reserveren is niet nodig.", map: "Kingly Court, London" },
+    { day: "vrijdag", when: "Vr lunch · alternatief", name: "Temper Soho", kind: "Vuurgegrild vlees en taco's",
+      text: "Grote tafels, handig met z'n vijven.", map: "Temper Soho" },
+    { day: "vrijdag", when: "Vr avond", name: "Winter Wonderland", kind: "Kraampjes",
+      text: "Bratwurst, raclette en churros. Geen restaurant nodig.", map: "Hyde Park Winter Wonderland" },
+    { day: "vrijdag", when: "Vr avond · extra", name: "Mountain", kind: "Live-fire keuken, Beak Street",
+      text: "Staat bovenaan Soho-lijstjes. Duurder, en reserveren is nodig.", map: "Mountain Beak Street London" },
+    { day: "zaterdag", when: "Za ontbijt", name: "Borough Market", kind: "Marktkraampjes",
+      text: "Doughnuts van Bread Ahead, een kaastosti van Kappacasein en koffie van Monmouth.", map: "Borough Market" },
+    { day: "zaterdag", when: "Za lunch", name: "Southbank Winter Market", kind: "Kraampjes aan de rivier",
+      text: "Snel en sfeervol eten, met glühwein erbij.", map: "Southbank Centre Winter Market" },
+    { day: "zondag", when: "Zo brunch", name: "Dishoom Shoreditch", kind: "Bombay-ontbijt",
+      text: "De naan-roll met bacon is beroemd.", map: "Dishoom Shoreditch" },
+    { day: "zondag", when: "Zo · snel en goedkoop", name: "Beigel Bake", kind: "Brick Lane 159",
+      text: "Salt beef bagel. Er staat altijd een rij, maar die gaat snel.", map: "Beigel Bake Brick Lane" },
+    { day: "zondag", when: "Zo · alternatief", name: "HOKO", kind: "Brick Lane 224",
+      text: "Hongkong-brunch in een retro-interieur.", map: "HOKO Brick Lane" }
+  ];
+
+  var TODO = [
+    { id: "eta", group: "regelen", text: "UK ETA aanvragen voor iedereen", note: "£20 per persoon, ook voor kinderen. Alleen via de officiële UK ETA-app of gov.uk/eta. Zonder ETA mag je niet instappen." },
+    { id: "lk", group: "regelen", text: "The Lion King, za 5 dec 19:30", note: "Geboekt.", def: true },
+    { id: "ww", group: "regelen", text: "Winter Wonderland-tickets voor vrijdag rond 15:45", note: "Online te koop tot 23:59 de avond ervoor. Avonden zijn snel uitverkocht." },
+    { id: "diner", group: "regelen", text: "Pre-theatre diner reserveren, za 17:30", note: "Onze keuze: Hawksmoor Seven Dials." },
+    { id: "bag", group: "regelen", text: "Bagageopslag bij Whitechapel Station boeken voor vrijdag (5 tassen)", note: "De host kan niets regelen. Van ca. 11:00 tot 22:00, een punt dat 24 uur open is (bijvoorbeeld via Radical Storage). Sla het adres op." },
+    { id: "hostcode", group: "regelen", text: "Host vragen om zelfstandig inchecken vrijdagavond (sleutelkluis of code)", note: "Jullie zijn pas rond 20:45 bij het huis." },
+    { id: "opslag", group: "regelen", text: "Bagageopslag bij Liverpool Street boeken voor zondag", note: "Van ca. 08:45 tot 14:30, bijvoorbeeld via Stasher of Bounce." },
+    { id: "cl", group: "regelen", text: "Contactless betalen in het buitenland aanzetten", note: "Voor iedereen die met de metro reist." },
+    { id: "term", group: "regelen", text: "Terminal van de terugvlucht op Heathrow checken" },
+    { id: "pas", group: "inpak", text: "Paspoort", note: "Een ID-kaart is niet genoeg voor het VK." },
+    { id: "tix", group: "inpak", text: "Lion King-tickets (digitaal)" },
+    { id: "warm", group: "inpak", text: "Warme jas, sjaal, muts en waterdichte schoenen" },
+    { id: "par", group: "inpak", text: "Paraplu" },
+    { id: "adp", group: "inpak", text: "Stekkeradapter (type G)" },
+    { id: "pb", group: "inpak", text: "Powerbank" }
+  ];
+
+  /* ---------- Storage ---------- */
+  var store = {
+    get: function (k, d) { try { var v = localStorage.getItem("londen26:" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem("londen26:" + k, JSON.stringify(v)); } catch (e) {} }
+  };
+  var done = store.get("done", {});
+  var todo = store.get("todo", {});
+  var rainOn = store.get("rain", false);
+  var foodFilter = "alle";
+  var simulated = false;
+  var SIM_TIME = Date.UTC(2026, 11, 5, 18, 40);
+
+  /* ---------- Time ---------- */
+  // London is on GMT (UTC+0) in December, so trip times are UTC.
+  function at(day, hhmm) { var p = hhmm.split(":"); return Date.UTC(2026, 11, day, +p[0], +p[1]); }
+  var ALL = [];
+  ORDER.forEach(function (d) { DAYS[d].stops.forEach(function (s) { s.day = d; s.start = at(DAYS[d].date, s.t); ALL.push(s); }); });
+  var TRIP_START = ALL[0].start, TRIP_END = ALL[ALL.length - 1].start;
+  function now() { return simulated ? SIM_TIME : Date.now(); }
+  function currentStop(t) {
+    if (t < TRIP_START || t > TRIP_END + 3600000) return null;
+    var cur = null;
+    for (var i = 0; i < ALL.length; i++) { if (ALL[i].start <= t) cur = ALL[i]; }
+    return cur;
+  }
+  function nextStop(t) { for (var i = 0; i < ALL.length; i++) { if (ALL[i].start > t) return ALL[i]; } return null; }
+
+  /* ---------- Board ---------- */
+  var b1 = document.getElementById("board1"), b2 = document.getElementById("board2"), clk = document.getElementById("clock"), note = document.getElementById("boardNote");
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function londonTime(t) {
+    try { return new Date(t).toLocaleTimeString("nl-NL", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" }); }
+    catch (e) { var d = new Date(t); return pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()); }
+  }
+  function updateBoard() {
+    var t = now();
+    clk.textContent = londonTime(t);
+    note.textContent = simulated ? "Voorbeeld: zo ziet het bord eruit tijdens de reis" : "Londense tijd, live";
+    if (t < TRIP_START) {
+      var ms = TRIP_START - t, days = Math.floor(ms / 864e5), hrs = Math.floor(ms % 864e5 / 36e5), min = Math.floor(ms % 36e5 / 6e4);
+      b1.textContent = "Londen  4-6 december";
+      b2.textContent = days > 0 ? "Vertrek over " + days + (days === 1 ? " dag " : " dagen ") + hrs + " uur" : "Vertrek over " + hrs + " uur " + min + " min";
+    } else if (t > TRIP_END + 3600000) {
+      b1.textContent = "Welkom thuis";
+      b2.textContent = "Tot de volgende keer, Londen";
+    } else {
+      var c = currentStop(t), n = nextStop(t);
+      b1.textContent = "Nu  " + (c ? c.title : "");
+      b2.textContent = n ? n.t + "  " + n.title : "Goede reis naar huis";
+    }
+  }
+
+  /* ---------- Rendering ---------- */
+  var view = document.getElementById("view");
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function chip(l) {
+    if (l === "Lopen") return '<span class="chip walk">Lopen</span>';
+    return '<span class="chip" style="background:' + LINES[l] + '">' + esc(l === "Vliegtuig" ? "Vlucht" : l + (l === "DLR" ? "" : " line")) + "</span>";
+  }
+
+  function renderDay(key) {
+    var d = DAYS[key], t = now(), cur = currentStop(t);
+    document.body.setAttribute("data-day", key);
+    var html = '<div class="toolbar"><label class="switch"><input type="checkbox" id="rainToggle"' + (rainOn ? " checked" : "") + '> Regenplan</label>' +
+      '<span class="hint">' + d.stops.filter(function (s) { return s.rain; }).length + ' stops hebben een droog alternatief</span></div>' +
+      '<div class="dayhead"><h2>' + esc(d.name) + '</h2><p>' + esc(d.theme) + '</p></div><ol class="route">';
+    d.stops.forEach(function (s) {
+      var cls = ["stop"];
+      if (s.travel) cls.push("travel");
+      if (s.key) cls.push("key");
+      if (cur && s.start < cur.start) cls.push("past");
+      if (cur && s.id === cur.id) cls.push("now");
+      if (done[s.id]) cls.push("done");
+      var badges = "";
+      if (cur && s.id === cur.id) badges += '<span class="pill now">Nu</span>';
+      if (s.book) badges += '<span class="pill book">Reserveren</span>';
+      if (s.rain) badges += '<span class="pill rain">Regenplan</span>';
+      var body = '<p>' + esc(s.body) + '</p>';
+      if (s.lines) body += '<div class="chips">' + s.lines.map(chip).join("") + "</div>";
+      if (s.rain) body += '<div class="rainbox"><strong>Bij regen:</strong> ' + esc(s.rain) + "</div>";
+      var acts = "";
+      if (s.map) acts += '<a class="btn" href="' + maps(s.map) + '" target="_blank" rel="noopener">Op de kaart</a>';
+      (s.links || []).forEach(function (l) { acts += '<a class="btn" href="' + l[1] + '" target="_blank" rel="noopener">' + esc(l[0]) + "</a>"; });
+      if (s.view) acts += '<a class="btn" href="#' + s.view + '">Restaurants</a>';
+      acts += '<label class="check"><input type="checkbox" data-done="' + s.id + '"' + (done[s.id] ? " checked" : "") + "> Gedaan</label>";
+      body += '<div class="actions">' + acts + "</div>";
+      var time = s.t + (s.tEnd ? "<br>" + s.tEnd : "");
+      html += '<li class="' + cls.join(" ") + '" id="' + s.id + '"><span class="marker" aria-hidden="true"></span>' +
+        '<details class="card"' + ((cur && s.id === cur.id) ? " open" : "") + '><summary><span class="time">' + time + '</span><span class="title">' + esc(s.title) + '</span>' +
+        '<span class="badges">' + badges + '</span><span class="short">' + esc(s.short) + '</span><span class="chev" aria-hidden="true">&#9660;</span></summary>' +
+        '<div class="body">' + body + "</div></details></li>";
+    });
+    html += "</ol>";
+    var idx = ORDER.indexOf(key);
+    html += '<div class="toolbar">' + (idx > 0 ? '<a class="btn" href="#' + ORDER[idx - 1] + '">&larr; ' + esc(DAYS[ORDER[idx - 1]].name.split(" ")[0]) + "</a>" : "<span></span>") +
+      (idx < 2 ? '<a class="btn" href="#' + ORDER[idx + 1] + '">' + esc(DAYS[ORDER[idx + 1]].name.split(" ")[0]) + " &rarr;</a>" : '<a class="btn" href="#checklist">Naar de checklist &rarr;</a>') + "</div>";
+    view.innerHTML = html;
+    document.getElementById("rainToggle").addEventListener("change", function (e) { rainOn = e.target.checked; store.set("rain", rainOn); applyRain(); });
+    view.querySelectorAll("[data-done]").forEach(function (cb) {
+      cb.addEventListener("change", function () {
+        var id = cb.getAttribute("data-done");
+        if (cb.checked) done[id] = true; else delete done[id];
+        store.set("done", done);
+        document.getElementById(id).classList.toggle("done", cb.checked);
+      });
+    });
+  }
+
+  function renderFood() {
+    document.body.setAttribute("data-day", "zaterdag");
+    var opts = [["alle", "Alles"], ["vrijdag", "Vrijdag"], ["zaterdag", "Zaterdag"], ["zondag", "Zondag"]];
+    var html = '<h2 class="section">Eten</h2><p class="hint" style="margin:0">Alleen het diner op zaterdag moet je vooraf reserveren. De rest is spontaan te doen.</p>' +
+      '<div class="filters" role="group" aria-label="Filter op dag">' + opts.map(function (o) {
+        return '<button type="button" class="filter" data-f="' + o[0] + '" aria-pressed="' + (foodFilter === o[0]) + '">' + o[1] + "</button>";
+      }).join("") + '</div><div class="grid">';
+    FOOD.filter(function (f) { return foodFilter === "alle" || f.day === foodFilter; }).forEach(function (f) {
+      html += '<article class="panel food' + (f.pick ? " pick" : "") + '">' + (f.pick ? '<span class="flag">Onze keuze</span>' : "") +
+        '<span class="when">' + esc(f.when) + '</span><h3>' + esc(f.name) + '</h3><span class="kind">' + esc(f.kind) + '</span><p>' + esc(f.text) + '</p>' +
+        '<div class="actions"><a class="btn" href="' + maps(f.map) + '" target="_blank" rel="noopener">Op de kaart</a></div></article>';
+    });
+    html += "</div>";
+    view.innerHTML = html;
+    view.style.display = "grid"; view.style.gap = "16px";
+    view.querySelectorAll(".filter").forEach(function (b) { b.addEventListener("click", function () { foodFilter = b.getAttribute("data-f"); renderFood(); }); });
+  }
+
+  function renderChecklist() {
+    document.body.setAttribute("data-day", "vrijdag");
+    function list(group, title) {
+      var items = TODO.filter(function (i) { return i.group === group; });
+      return '<section class="panel"><h3>' + title + '</h3><ul class="todo">' + items.map(function (i) {
+        var on = todo[i.id] !== undefined ? todo[i.id] : !!i.def;
+        return '<li><label><input type="checkbox" data-todo="' + i.id + '"' + (on ? " checked" : "") + '><span>' + esc(i.text) + (i.note ? "<small>" + esc(i.note) + "</small>" : "") + "</span></label></li>";
+      }).join("") + "</ul></section>";
+    }
+    view.innerHTML = '<h2 class="section">Checklist</h2><div><div class="progress" aria-hidden="true"><span id="bar"></span></div><p class="hint" id="count" style="margin:6px 0 0"></p></div>' +
+      list("regelen", "Nog regelen") + list("inpak", "Inpaklijst");
+    view.style.display = "grid"; view.style.gap = "16px";
+    function upd() {
+      var boxes = view.querySelectorAll("[data-todo]"), n = 0;
+      boxes.forEach(function (b) { if (b.checked) n++; });
+      document.getElementById("bar").style.width = (100 * n / boxes.length) + "%";
+      document.getElementById("count").textContent = n + " van " + boxes.length + " afgevinkt";
+    }
+    view.querySelectorAll("[data-todo]").forEach(function (cb) {
+      cb.addEventListener("change", function () { todo[cb.getAttribute("data-todo")] = cb.checked; store.set("todo", todo); upd(); });
+    });
+    upd();
+  }
+
+  function renderPraktisch() {
+    document.body.setAttribute("data-day", "zondag");
+    view.innerHTML = '<h2 class="section">Praktisch</h2>' +
+      '<section class="panel"><dl class="facts">' +
+      '<dt>Verblijf</dt><dd>Eigen huis met tuin in Stepney, Oost-Londen (E1 4AR). Het ligt 300 meter van metrostation Stepney Green (District en Hammersmith & City line), en Whitechapel met de Elizabeth line is 12 minuten lopen. Inchecken vanaf 15:00, uitchecken tot 11:00. <a href="' + maps("E1 4AR, London") + '" target="_blank" rel="noopener">Kaart</a></dd>' +
+      '<dt>Vluchten</dt><dd>Heen: vr 4 dec om 10:00 Nederlandse tijd naar London City. Terug: zo 6 dec om 18:00 vanaf Heathrow.</dd>' +
+      '<dt>Vervoer</dt><dd>Check in met je bankpas, telefoon of horloge (contactless) bij de poortjes. Iedereen heeft een eigen pas of telefoon nodig, en vergeet niet uit te checken. Er geldt een dagplafond.</dd>' +
+      '<dt>Tijdsverschil</dt><dd>Londen loopt 1 uur achter op Nederland.</dd>' +
+      '<dt>Weer</dt><dd>Gemiddeld 8 °C overdag en 3 °C \'s nachts. Het is zo\'n 8 uur licht: de zon komt rond 07:56 op en gaat rond 15:53 onder. Neem een warme jas en waterdichte schoenen mee.</dd>' +
+      '<dt>Zondag</dt><dd>De grote winkels zijn open van 12:00 tot 18:00.</dd>' +
+      '<dt>Inreizen</dt><dd>Je hebt een paspoort en een UK ETA nodig (£20 per persoon, ook voor kinderen).</dd>' +
+      "</dl></section>" +
+      '<section class="panel"><h3>The Lion King</h3><dl class="facts">' +
+      "<dt>Waar</dt><dd>Lyceum Theatre, 21 Wellington Street, WC2E 7RQ. In Covent Garden, 5 minuten van de restaurants.</dd>" +
+      "<dt>Duur</dt><dd>Ongeveer 2,5 uur inclusief pauze, dus afgelopen rond 22:00.</dd>" +
+      "<dt>Aankomst</dt><dd>De deuren gaan om 18:00 open. Wees er afhankelijk van je rang: Royal Circle 18:15, Stalls 18:30, Grand Circle 18:45.</dd>" +
+      "<dt>Let op</dt><dd>Er is een tassencontrole, het theater is cashless en foto's tijdens de show mogen niet. Kinderen onder de 3 mogen niet naar binnen.</dd>" +
+      "</dl></section>" +
+      '<section class="panel"><h3>Bronnen</h3><ul class="sources">' +
+      '<li><a href="https://thelionking.co.uk/" target="_blank" rel="noopener">The Lion King: officiële site</a></li>' +
+      '<li><a href="https://secure.seatplan.com/city/2957-london/1DR6R-disneys-the-lion-king/" target="_blank" rel="noopener">Seatplan: aankomsttijden per rang</a></li>' +
+      '<li><a href="https://www.endlesstravelplans.com/destinations/london/winter-wonderland-london-family" target="_blank" rel="noopener">Winter Wonderland 2026: data en prijzen</a></li>' +
+      '<li><a href="https://visitlondon.com/things-to-do/food-and-drink/restaurant/pretheatre-dining-in-london" target="_blank" rel="noopener">Visit London: pre-theatre menu\'s</a></li>' +
+      '<li><a href="https://extensionembed.wanderlog.com/weather/9613/12" target="_blank" rel="noopener">Weer in december</a></li>' +
+      '<li><a href="https://dutchreview.com/news/uk-eta-travel-authorisation-more-expensive/" target="_blank" rel="noopener">UK ETA: DutchReview</a></li>' +
+      "</ul></section>";
+    view.style.display = "grid"; view.style.gap = "16px";
+  }
+
+  function applyRain() { document.body.classList.toggle("rain", !!rainOn); }
+
+  /* ---------- Routing ---------- */
+  var VIEWS = ["vrijdag", "zaterdag", "zondag", "eten", "checklist", "praktisch"];
+  function defaultView() {
+    var c = currentStop(now());
+    return c ? c.day : "vrijdag";
+  }
+  function route() {
+    var h = (location.hash || "").replace("#", "");
+    var v = VIEWS.indexOf(h) >= 0 ? h : defaultView();
+    view.removeAttribute("style");
+    view.style.display = "grid"; view.style.gap = "18px";
+    if (DAYS[v]) renderDay(v); else if (v === "eten") renderFood(); else if (v === "checklist") renderChecklist(); else renderPraktisch();
+    document.querySelectorAll(".tab").forEach(function (a) {
+      if (a.getAttribute("data-view") === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+  }
+  window.addEventListener("hashchange", function () { route(); window.scrollTo({ top: document.querySelector("nav.tabs").offsetTop, behavior: "auto" }); });
+
+  function setSim(on) {
+    simulated = on;
+    document.getElementById("simNow").setAttribute("aria-pressed", String(!on));
+    document.getElementById("simTrip").setAttribute("aria-pressed", String(on));
+    updateBoard();
+    if (on && location.hash !== "#zaterdag") location.hash = "#zaterdag"; else route();
+  }
+  document.getElementById("simNow").addEventListener("click", function () { setSim(false); });
+  document.getElementById("simTrip").addEventListener("click", function () { setSim(true); });
+
+  applyRain();
+  updateBoard();
+  route();
+  setInterval(updateBoard, 15000);
+})();
+</script>
+</body>
+</html>
